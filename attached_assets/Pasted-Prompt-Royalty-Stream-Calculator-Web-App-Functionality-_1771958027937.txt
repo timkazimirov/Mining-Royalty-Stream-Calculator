@@ -1,0 +1,124 @@
+Prompt: Royalty Stream Calculator Web App (Functionality + Graphs)
+
+Build a modern, minimal web app called RoyaltyStream that calculates and visualizes mining royalty cash flows and valuation. The tool must feel like a premium finance dashboard: clean typography, lots of whitespace, simple components, and smooth micro-interactions. No clutter.
+
+Core Goal
+
+Let a user input a mine plan + royalty terms and instantly see:
+	1.	annual royalty cash flows
+	2.	cumulative royalties
+	3.	present value (NPV) of royalty stream
+	4.	sensitivity to metal price and discount rate
+	5.	optional scenario comparison (Base / Bear / Bull)
+
+⸻
+
+Inputs (Left Panel)
+
+Create an “Inputs” panel with grouped sections and inline help tooltips. Default values should be prefilled so the app works immediately.
+
+A) Royalty Type (choose one)
+	•	NSR (Net Smelter Return): % of revenue (price × payable metal × production)
+	•	Gross Revenue Royalty: % of gross revenue
+	•	Net Profits Interest (NPI): % of net profit (revenue - opex - sustaining capex)
+	•	Per-unit royalty: $/oz, $/t, etc.
+
+B) Mine & Production Assumptions
+	•	Mine life (years)
+	•	Annual production schedule (simple mode: constant; advanced mode: editable table by year)
+	•	Grade / recovery / payable factor (or simplified “payable metal produced” toggle)
+	•	Ramp-up option (S-curve or linear ramp to steady state)
+
+C) Price & Revenue Assumptions
+	•	Commodity price (flat) OR price deck (editable by year)
+	•	FX rate (optional)
+	•	Treatment/refining charges (optional for NSR mode)
+
+D) Cost Assumptions (only when needed)
+	•	Opex ($/unit or $/year)
+	•	Sustaining capex ($/year)
+	•	Tax rate (optional; clearly state whether royalty is pre- or post-tax)
+	•	Inflation toggle (optional)
+
+E) Valuation
+	•	Discount rate (%)
+	•	Start year / offset (royalty begins year 1 or after construction)
+	•	Optional: terminal year or extension case
+
+F) Royalty Deal Structure Features (toggle cards)
+	•	Buyback option (e.g., “Company can repurchase 50% of royalty for $X in year Y”)
+	•	Step-up royalty (e.g., 1% until payback then 2%)
+	•	Cap / floor (max total payout; minimum annual payment)
+	•	Stream vs royalty toggle (stream includes delivery % + fixed purchase price)
+
+⸻
+
+Outputs (Top Summary Cards)
+
+Show 4–6 clean KPI cards:
+	•	Total undiscounted royalties
+	•	Royalty NPV (at discount rate)
+	•	IRR of royalty investment (if user inputs purchase price)
+	•	Payback year (if purchase price provided)
+	•	Average annual royalty
+	•	Peak annual royalty
+
+⸻
+
+Visualizations (Must-Have Charts)
+
+1) Annual Royalty Cash Flow (Primary Chart)
+	•	Column chart by year: royalty payment per year
+	•	Hover tooltip shows: year, production, price, revenue, royalty payment
+
+2) Cumulative Royalty Curve
+	•	Line chart: cumulative royalties over mine life
+	•	Add a horizontal marker if “cap” is enabled (“cap reached here”)
+
+3) Discounted vs Undiscounted Comparison
+	•	Two-line or area chart: discounted royalty stream vs undiscounted
+	•	Show NPV as shaded area under discounted curve
+
+4) Sensitivity Heatmap (Most Valuable)
+	•	2D heatmap: NPV as a function of:
+	•	X-axis: commodity price (e.g., -30% to +30%)
+	•	Y-axis: discount rate (e.g., 5% to 15%)
+	•	Each cell shows NPV; color indicates high/low
+	•	Clicking a cell sets the scenario (updates charts)
+
+5) Waterfall Breakdown (Explain Where Royalty Comes From)
+	•	Waterfall chart showing: Revenue → (TC/RC if applicable) → NSR base → Royalty %
+	•	Or for NPI: Revenue → Opex → Sustaining capex → Net profit → Royalty share
+
+6) Scenario Comparison (Optional but powerful)
+	•	Overlay cash flow lines for Base/Bear/Bull
+	•	Or small multiples (three mini charts)
+
+⸻
+
+UX Requirements
+	•	Single-page app: Inputs left, visuals right
+	•	Changes update instantly (no “submit”)
+	•	Provide “Simple Mode” and “Advanced Mode”
+	•	Simple: constant production & flat price
+	•	Advanced: editable year-by-year table + import/export CSV
+	•	Add a “Download” section:
+	•	Export charts as PNG
+	•	Export cash flow table as CSV
+	•	Add “Assumptions” footer text that clearly states what the model includes and excludes
+
+⸻
+
+Model Logic Requirements
+	•	Compute yearly revenue, royalty base, royalty payment, discounted payment, cumulative
+	•	Handle ramp-up and price deck
+	•	Handle buyback/step-up/cap/floor toggles
+	•	Keep formulas transparent: show a “Calculation Steps” drawer that expands and explains the math in plain English
+
+⸻
+
+Aesthetic Direction
+	•	Minimal color palette, high contrast, premium feel
+	•	Icons only where needed (royalty %, mine, chart)
+	•	Smooth transitions, no clutter, readable on laptop
+	•	Feels like a finance tool (Bloomberg-lite), not a gaming UI

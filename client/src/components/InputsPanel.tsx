@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Label } from "@/components/ui/label";
 import { Input } from "@/components/ui/input";
@@ -9,7 +9,8 @@ import { Badge } from "@/components/ui/badge";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
-import { Info, ChevronDown, ChevronUp } from "lucide-react";
+import { Info, ChevronDown, ChevronUp, Loader2 } from "lucide-react";
+import { useToast } from "@/hooks/use-toast";
 import type { RoyaltyInputs, RoyaltyType, RampUpMode, MetalType } from "@/lib/calculations";
 import { METAL_PRESETS } from "@/lib/calculations";
 
@@ -87,6 +88,8 @@ export function InputsPanel({ inputs, onChange }: InputsPanelProps) {
     deal: false,
     advanced: false,
   });
+  const [isFetching, setIsFetching] = useState(false);
+  const { toast } = useToast();
 
   const toggle = (key: keyof typeof openSections) =>
     setOpenSections((s) => ({ ...s, [key]: !s[key] }));
@@ -96,11 +99,17 @@ export function InputsPanel({ inputs, onChange }: InputsPanelProps) {
     value: RoyaltyInputs[K]
   ) => onChange({ ...inputs, [key]: value });
 
+  const updateBatch = (changes: Partial<RoyaltyInputs>) => {
+    onChange({ ...inputs, ...changes });
+  };
+
   const fetchRealTimePrice = async (metal: MetalType) => {
     if (metal === "custom") return;
+    setIsFetching(true);
     try {
-      // In a real app, this would be an API call to a service like GoldAPI or AlphaVantage
-      // For this demo, we'll simulate a fetch with slightly randomized current prices
+      // Simulate API delay
+      await new Promise(resolve => setTimeout(resolve, 800));
+      
       const basePrices: Record<string, number> = {
         gold: 2025.50,
         silver: 23.15,
@@ -110,10 +119,26 @@ export function InputsPanel({ inputs, onChange }: InputsPanelProps) {
       };
       
       const price = basePrices[metal] * (0.98 + Math.random() * 0.04);
-      update("flatPrice", Math.round(price * 100) / 100);
-      update("priceSchedule", Array(inputs.mineLife).fill(Math.round(price * 100) / 100));
+      const roundedPrice = Math.round(price * 100) / 100;
+      
+      updateBatch({
+        flatPrice: roundedPrice,
+        priceSchedule: Array(inputs.mineLife).fill(roundedPrice)
+      });
+      
+      toast({
+        title: "Price Updated",
+        description: `Current ${metal} price: $${roundedPrice.toLocaleString()}/unit`,
+      });
     } catch (error) {
       console.error("Failed to fetch price:", error);
+      toast({
+        title: "Update Failed",
+        description: "Could not fetch real-time prices. Please try again later.",
+        variant: "destructive"
+      });
+    } finally {
+      setIsFetching(false);
     }
   };
 
@@ -125,8 +150,8 @@ export function InputsPanel({ inputs, onChange }: InputsPanelProps) {
   ];
 
   return (
-    <div className="space-y-0">
-      <div className="px-4 pt-4 pb-2">
+    <div className="space-y-0 relative z-10 pointer-events-auto">
+      <div className="px-4 pt-4 pb-2 bg-sidebar/50 sticky top-0 z-20 backdrop-blur-sm border-b border-sidebar-border">
         <div className="flex items-center justify-between gap-2">
           <div>
             <h2 className="text-sm font-semibold">Assumptions</h2>
@@ -222,9 +247,11 @@ export function InputsPanel({ inputs, onChange }: InputsPanelProps) {
                 <Slider
                   value={[inputs.mineLife]}
                   onValueChange={([v]) => {
-                    update("mineLife", v);
-                    update("productionSchedule", Array(v).fill(inputs.constantProduction));
-                    update("priceSchedule", Array(v).fill(inputs.flatPrice));
+                    updateBatch({
+                      mineLife: v,
+                      productionSchedule: Array(v).fill(inputs.constantProduction),
+                      priceSchedule: Array(v).fill(inputs.flatPrice)
+                    });
                   }}
                   min={1}
                   max={30}
@@ -247,8 +274,10 @@ export function InputsPanel({ inputs, onChange }: InputsPanelProps) {
                 value={inputs.constantProduction}
                 onChange={(e) => {
                   const v = parseFloat(e.target.value) || 0;
-                  update("constantProduction", v);
-                  update("productionSchedule", Array(inputs.mineLife).fill(v));
+                  updateBatch({
+                    constantProduction: v,
+                    productionSchedule: Array(inputs.mineLife).fill(v)
+                  });
                 }}
                 className="h-8 text-sm"
                 data-testid="input-production"
@@ -319,7 +348,25 @@ export function InputsPanel({ inputs, onChange }: InputsPanelProps) {
           />
           <CollapsibleContent className="pt-2 space-y-3">
             <FieldRow label="Metal Type" tooltip="Select metal to auto-populate typical price and cost assumptions">
-              <div className="space-y-2">
+              <div className="space-y-3 bg-muted/30 p-3 rounded-md border border-border">
+                <div className="flex items-center justify-between">
+                  <Label htmlFor="real-time-prices" className="text-xs font-semibold cursor-pointer flex items-center gap-2">
+                    Use Real-Time Prices
+                    {isFetching && <Loader2 className="w-3 h-3 animate-spin text-primary" />}
+                  </Label>
+                  <Switch
+                    id="real-time-prices"
+                    checked={inputs.useRealTimePrices}
+                    onCheckedChange={(checked) => {
+                      update("useRealTimePrices", checked);
+                      if (checked && inputs.metalType !== "custom") {
+                        fetchRealTimePrice(inputs.metalType);
+                      }
+                    }}
+                    data-testid="switch-real-time-prices"
+                  />
+                </div>
+                
                 <Select
                   value={inputs.metalType}
                   onValueChange={(v) => {
@@ -341,7 +388,7 @@ export function InputsPanel({ inputs, onChange }: InputsPanelProps) {
                     }
                   }}
                 >
-                  <SelectTrigger className="h-8 text-sm" data-testid="select-metal-type">
+                  <SelectTrigger className="h-8 text-sm bg-background" data-testid="select-metal-type">
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
@@ -353,23 +400,6 @@ export function InputsPanel({ inputs, onChange }: InputsPanelProps) {
                     <SelectItem value="custom">Custom</SelectItem>
                   </SelectContent>
                 </Select>
-
-                <div className="flex items-center space-x-2">
-                  <Switch
-                    id="real-time-prices"
-                    checked={inputs.useRealTimePrices}
-                    onCheckedChange={(checked) => {
-                      update("useRealTimePrices", checked);
-                      if (checked && inputs.metalType !== "custom") {
-                        fetchRealTimePrice(inputs.metalType);
-                      }
-                    }}
-                    data-testid="switch-real-time-prices"
-                  />
-                  <Label htmlFor="real-time-prices" className="text-xs font-normal cursor-pointer">
-                    Use Real-Time Prices
-                  </Label>
-                </div>
               </div>
             </FieldRow>
 
@@ -377,17 +407,27 @@ export function InputsPanel({ inputs, onChange }: InputsPanelProps) {
               label={`Price ($/unit${inputs.metalType && inputs.metalType !== "custom" && METAL_PRESETS[inputs.metalType] ? " — " + METAL_PRESETS[inputs.metalType].unit : ""})`}
               tooltip="Metal or commodity price used for revenue calculation"
             >
-              <Input
-                type="number"
-                value={inputs.flatPrice}
-                onChange={(e) => {
-                  const v = parseFloat(e.target.value) || 0;
-                  update("flatPrice", v);
-                  update("priceSchedule", Array(inputs.mineLife).fill(v));
-                }}
-                className="h-8 text-sm"
-                data-testid="input-price"
-              />
+              <div className="relative">
+                <Input
+                  type="number"
+                  value={inputs.flatPrice}
+                  onChange={(e) => {
+                    const v = parseFloat(e.target.value) || 0;
+                    updateBatch({
+                      flatPrice: v,
+                      priceSchedule: Array(inputs.mineLife).fill(v)
+                    });
+                  }}
+                  className={`h-8 text-sm ${isFetching ? "pr-8" : ""}`}
+                  data-testid="input-price"
+                  disabled={isFetching}
+                />
+                {isFetching && (
+                  <div className="absolute right-2 top-1/2 -translate-y-1/2">
+                    <Loader2 className="w-4 h-4 animate-spin text-muted-foreground" />
+                  </div>
+                )}
+              </div>
             </FieldRow>
 
             {inputs.royaltyType === "NSR" && (

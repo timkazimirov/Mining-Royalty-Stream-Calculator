@@ -101,8 +101,9 @@ export default function Home() {
 
   const handleLoad = (analysis: SavedAnalysis) => {
     const loadedInputs = {
+      ...DEFAULT_INPUTS,
       ...analysis.inputs,
-      metalType: analysis.inputs.metalType || "custom",
+      metalType: (analysis.inputs as any).metalType || "custom",
     };
     setInputs(loadedInputs);
     setLoadDialogOpen(false);

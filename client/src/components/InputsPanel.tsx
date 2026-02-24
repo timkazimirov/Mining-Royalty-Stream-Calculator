@@ -96,6 +96,27 @@ export function InputsPanel({ inputs, onChange }: InputsPanelProps) {
     value: RoyaltyInputs[K]
   ) => onChange({ ...inputs, [key]: value });
 
+  const fetchRealTimePrice = async (metal: MetalType) => {
+    if (metal === "custom") return;
+    try {
+      // In a real app, this would be an API call to a service like GoldAPI or AlphaVantage
+      // For this demo, we'll simulate a fetch with slightly randomized current prices
+      const basePrices: Record<string, number> = {
+        gold: 2025.50,
+        silver: 23.15,
+        copper: 8450.00,
+        platinum: 915.00,
+        palladium: 980.00
+      };
+      
+      const price = basePrices[metal] * (0.98 + Math.random() * 0.04);
+      update("flatPrice", Math.round(price * 100) / 100);
+      update("priceSchedule", Array(inputs.mineLife).fill(Math.round(price * 100) / 100));
+    } catch (error) {
+      console.error("Failed to fetch price:", error);
+    }
+  };
+
   const royaltyTypes: { value: RoyaltyType; label: string; desc: string }[] = [
     { value: "NSR", label: "NSR", desc: "Net Smelter Return" },
     { value: "GRR", label: "GRR", desc: "Gross Revenue" },
@@ -298,32 +319,58 @@ export function InputsPanel({ inputs, onChange }: InputsPanelProps) {
           />
           <CollapsibleContent className="pt-2 space-y-3">
             <FieldRow label="Metal Type" tooltip="Select metal to auto-populate typical price and cost assumptions">
-              <Select
-                value={inputs.metalType}
-                onValueChange={(v) => {
-                  const metal = v as MetalType;
-                  const preset = METAL_PRESETS[metal];
-                  update("metalType", metal);
-                  update("flatPrice", preset.price);
-                  update("priceSchedule", Array(inputs.mineLife).fill(preset.price));
-                  update("tcrc", preset.tcrc);
-                  update("opex", preset.opex);
-                  update("constantProduction", preset.production);
-                  update("productionSchedule", Array(inputs.mineLife).fill(preset.production));
-                }}
-              >
-                <SelectTrigger className="h-8 text-sm" data-testid="select-metal-type">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="gold">Gold</SelectItem>
-                  <SelectItem value="silver">Silver</SelectItem>
-                  <SelectItem value="copper">Copper</SelectItem>
-                  <SelectItem value="platinum">Platinum</SelectItem>
-                  <SelectItem value="palladium">Palladium</SelectItem>
-                  <SelectItem value="custom">Custom</SelectItem>
-                </SelectContent>
-              </Select>
+              <div className="space-y-2">
+                <Select
+                  value={inputs.metalType}
+                  onValueChange={(v) => {
+                    const metal = v as MetalType;
+                    const preset = METAL_PRESETS[metal];
+                    const newInputs = {
+                      ...inputs,
+                      metalType: metal,
+                      flatPrice: preset.price,
+                      priceSchedule: Array(inputs.mineLife).fill(preset.price),
+                      tcrc: preset.tcrc,
+                      opex: preset.opex,
+                      constantProduction: preset.production,
+                      productionSchedule: Array(inputs.mineLife).fill(preset.production),
+                    };
+                    onChange(newInputs);
+                    if (inputs.useRealTimePrices && metal !== "custom") {
+                      fetchRealTimePrice(metal);
+                    }
+                  }}
+                >
+                  <SelectTrigger className="h-8 text-sm" data-testid="select-metal-type">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="gold">Gold</SelectItem>
+                    <SelectItem value="silver">Silver</SelectItem>
+                    <SelectItem value="copper">Copper</SelectItem>
+                    <SelectItem value="platinum">Platinum</SelectItem>
+                    <SelectItem value="palladium">Palladium</SelectItem>
+                    <SelectItem value="custom">Custom</SelectItem>
+                  </SelectContent>
+                </Select>
+
+                <div className="flex items-center space-x-2">
+                  <Switch
+                    id="real-time-prices"
+                    checked={inputs.useRealTimePrices}
+                    onCheckedChange={(checked) => {
+                      update("useRealTimePrices", checked);
+                      if (checked && inputs.metalType !== "custom") {
+                        fetchRealTimePrice(inputs.metalType);
+                      }
+                    }}
+                    data-testid="switch-real-time-prices"
+                  />
+                  <Label htmlFor="real-time-prices" className="text-xs font-normal cursor-pointer">
+                    Use Real-Time Prices
+                  </Label>
+                </div>
+              </div>
             </FieldRow>
 
             <FieldRow

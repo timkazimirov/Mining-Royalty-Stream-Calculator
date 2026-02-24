@@ -147,9 +147,9 @@ export default function Home() {
           </Button>
         </div>
 
-        <ScrollArea className="flex-1">
+        <div className="flex-1 overflow-y-auto custom-scrollbar">
           <InputsPanel inputs={inputs} onChange={setInputs} />
-        </ScrollArea>
+        </div>
       </div>
 
       {/* Right Panel — Outputs */}

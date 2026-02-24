@@ -40,6 +40,7 @@ export interface RoyaltyInputs {
   buybackAmount: number;
 
   purchasePrice: number;
+  useRealTimePrices: boolean;
 }
 
 export interface YearlyData {
@@ -416,4 +417,5 @@ export const DEFAULT_INPUTS: RoyaltyInputs = {
   buybackAmount: 10000000,
 
   purchasePrice: 0,
+  useRealTimePrices: false,
 };

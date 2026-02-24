@@ -1,6 +1,7 @@
 export type RoyaltyType = "NSR" | "GRR" | "NPI" | "PerUnit";
 export type RampUpMode = "none" | "linear" | "scurve";
 export type ScenarioKey = "base" | "bear" | "bull";
+export type MetalType = "gold" | "silver" | "copper" | "platinum" | "palladium" | "custom";
 
 export interface RoyaltyInputs {
   royaltyType: RoyaltyType;
@@ -8,6 +9,7 @@ export interface RoyaltyInputs {
   mineLife: number;
   mode: "simple" | "advanced";
 
+  metalType: MetalType;
   constantProduction: number;
   flatPrice: number;
   productionSchedule: number[];
@@ -368,12 +370,22 @@ export function formatNumber(value: number, decimals = 2): string {
   }).format(value);
 }
 
+export const METAL_PRESETS: Record<MetalType, { price: number; tcrc: number; opex: number; production: number; unit: string }> = {
+  gold: { price: 1950, tcrc: 30, opex: 800, production: 200000, unit: "oz" },
+  silver: { price: 24, tcrc: 1.5, opex: 12, production: 3000000, unit: "oz" },
+  copper: { price: 8500, tcrc: 150, opex: 3500, production: 50000, unit: "t" },
+  platinum: { price: 950, tcrc: 45, opex: 1200, production: 100000, unit: "oz" },
+  palladium: { price: 1000, tcrc: 50, opex: 1300, production: 80000, unit: "oz" },
+  custom: { price: 1950, tcrc: 30, opex: 800, production: 200000, unit: "units" },
+};
+
 export const DEFAULT_INPUTS: RoyaltyInputs = {
   royaltyType: "NSR",
   royaltyRate: 2.0,
   mineLife: 15,
   mode: "simple",
 
+  metalType: "gold",
   constantProduction: 200000,
   flatPrice: 1950,
   productionSchedule: Array(15).fill(200000),

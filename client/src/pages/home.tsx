@@ -1,9 +1,20 @@
-import { useState, useMemo, useCallback } from "react";
+import { useState, useMemo, useCallback, useEffect } from "react";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Separator } from "@/components/ui/separator";
-import { Download, TrendingUp, RefreshCw } from "lucide-react";
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogTrigger,
+  DialogFooter,
+} from "@/components/ui/dialog";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Download, TrendingUp, RefreshCw, Save, FolderOpen, Trash2 } from "lucide-react";
+import { useToast } from "@/hooks/use-toast";
 import { InputsPanel } from "@/components/InputsPanel";
 import { KpiCards } from "@/components/KpiCards";
 import { RoyaltyCharts } from "@/components/RoyaltyCharts";
@@ -16,8 +27,42 @@ import {
   type RoyaltyInputs,
 } from "@/lib/calculations";
 
+const STORAGE_KEY = "royalty_analyses";
+
+interface SavedAnalysis {
+  name: string;
+  timestamp: number;
+  inputs: RoyaltyInputs;
+}
+
+function loadSavedAnalyses(): SavedAnalysis[] {
+  try {
+    const stored = localStorage.getItem(STORAGE_KEY);
+    return stored ? JSON.parse(stored) : [];
+  } catch {
+    return [];
+  }
+}
+
+function saveAnalyses(analyses: SavedAnalysis[]) {
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(analyses));
+  } catch (e) {
+    console.error("Failed to save:", e);
+  }
+}
+
 export default function Home() {
   const [inputs, setInputs] = useState<RoyaltyInputs>(DEFAULT_INPUTS);
+  const [savedAnalyses, setSavedAnalyses] = useState<SavedAnalysis[]>([]);
+  const [saveDialogOpen, setSaveDialogOpen] = useState(false);
+  const [loadDialogOpen, setLoadDialogOpen] = useState(false);
+  const [saveName, setSaveName] = useState("");
+  const { toast } = useToast();
+
+  useEffect(() => {
+    setSavedAnalyses(loadSavedAnalyses());
+  }, []);
 
   const data = useMemo(() => computeYearlyData(inputs), [inputs]);
   const summary = useMemo(() => computeSummary(data, inputs), [data, inputs]);
@@ -35,6 +80,41 @@ export default function Home() {
   );
 
   const handleReset = () => setInputs(DEFAULT_INPUTS);
+
+  const handleSave = () => {
+    if (!saveName.trim()) {
+      toast({ title: "Name required", description: "Please enter a name for this analysis", variant: "destructive" });
+      return;
+    }
+    const newAnalysis: SavedAnalysis = {
+      name: saveName.trim(),
+      timestamp: Date.now(),
+      inputs,
+    };
+    const updated = [...savedAnalyses, newAnalysis];
+    setSavedAnalyses(updated);
+    saveAnalyses(updated);
+    toast({ title: "Saved", description: `Analysis "${saveName}" saved to local cache` });
+    setSaveName("");
+    setSaveDialogOpen(false);
+  };
+
+  const handleLoad = (analysis: SavedAnalysis) => {
+    const loadedInputs = {
+      ...analysis.inputs,
+      metalType: analysis.inputs.metalType || "custom",
+    };
+    setInputs(loadedInputs);
+    setLoadDialogOpen(false);
+    toast({ title: "Loaded", description: `Analysis "${analysis.name}" loaded` });
+  };
+
+  const handleDelete = (timestamp: number) => {
+    const updated = savedAnalyses.filter((a) => a.timestamp !== timestamp);
+    setSavedAnalyses(updated);
+    saveAnalyses(updated);
+    toast({ title: "Deleted", description: "Analysis removed from cache" });
+  };
 
   const royaltyTypeLabel: Record<string, string> = {
     NSR: "Net Smelter Return",
@@ -89,6 +169,96 @@ export default function Home() {
             </Badge>
           </div>
           <div className="flex items-center gap-2 flex-shrink-0">
+            <Dialog open={saveDialogOpen} onOpenChange={setSaveDialogOpen}>
+              <DialogTrigger asChild>
+                <Button variant="outline" size="sm" data-testid="button-save">
+                  <Save className="w-3.5 h-3.5 mr-1.5" />
+                  Save
+                </Button>
+              </DialogTrigger>
+              <DialogContent>
+                <DialogHeader>
+                  <DialogTitle>Save Analysis</DialogTitle>
+                </DialogHeader>
+                <div className="space-y-2 py-4">
+                  <Label htmlFor="save-name">Analysis Name</Label>
+                  <Input
+                    id="save-name"
+                    placeholder="e.g. Gold NSR Base Case"
+                    value={saveName}
+                    onChange={(e) => setSaveName(e.target.value)}
+                    onKeyDown={(e) => e.key === "Enter" && handleSave()}
+                    data-testid="input-save-name"
+                  />
+                </div>
+                <DialogFooter>
+                  <Button variant="outline" onClick={() => setSaveDialogOpen(false)}>
+                    Cancel
+                  </Button>
+                  <Button onClick={handleSave} data-testid="button-confirm-save">
+                    Save to Cache
+                  </Button>
+                </DialogFooter>
+              </DialogContent>
+            </Dialog>
+
+            <Dialog open={loadDialogOpen} onOpenChange={setLoadDialogOpen}>
+              <DialogTrigger asChild>
+                <Button variant="outline" size="sm" data-testid="button-load">
+                  <FolderOpen className="w-3.5 h-3.5 mr-1.5" />
+                  Load
+                </Button>
+              </DialogTrigger>
+              <DialogContent className="max-w-2xl">
+                <DialogHeader>
+                  <DialogTitle>Load Saved Analysis</DialogTitle>
+                </DialogHeader>
+                <ScrollArea className="max-h-96">
+                  {savedAnalyses.length === 0 ? (
+                    <div className="py-12 text-center text-sm text-muted-foreground">
+                      No saved analyses yet. Save your current analysis to access it later.
+                    </div>
+                  ) : (
+                    <div className="space-y-2 py-2">
+                      {savedAnalyses.map((analysis) => (
+                        <div
+                          key={analysis.timestamp}
+                          className="flex items-center justify-between p-3 rounded-md border border-border hover-elevate"
+                        >
+                          <div className="flex-1 min-w-0">
+                            <p className="text-sm font-medium truncate">{analysis.name}</p>
+                            <p className="text-xs text-muted-foreground">
+                              {new Date(analysis.timestamp).toLocaleString()} •{" "}
+                              {analysis.inputs.royaltyRate}% {analysis.inputs.royaltyType} •{" "}
+                              {analysis.inputs.mineLife} years
+                            </p>
+                          </div>
+                          <div className="flex items-center gap-1 ml-2 flex-shrink-0">
+                            <Button
+                              size="sm"
+                              variant="default"
+                              onClick={() => handleLoad(analysis)}
+                              data-testid={`button-load-${analysis.timestamp}`}
+                            >
+                              Load
+                            </Button>
+                            <Button
+                              size="icon"
+                              variant="ghost"
+                              onClick={() => handleDelete(analysis.timestamp)}
+                              data-testid={`button-delete-${analysis.timestamp}`}
+                            >
+                              <Trash2 className="w-3.5 h-3.5" />
+                            </Button>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </ScrollArea>
+              </DialogContent>
+            </Dialog>
+
             <CalculationDrawer inputs={inputs} />
           </div>
         </div>

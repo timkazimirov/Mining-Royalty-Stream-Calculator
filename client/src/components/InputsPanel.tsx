@@ -10,7 +10,8 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import { Info, ChevronDown, ChevronUp } from "lucide-react";
-import type { RoyaltyInputs, RoyaltyType, RampUpMode } from "@/lib/calculations";
+import type { RoyaltyInputs, RoyaltyType, RampUpMode, MetalType } from "@/lib/calculations";
+import { METAL_PRESETS } from "@/lib/calculations";
 
 interface InputsPanelProps {
   inputs: RoyaltyInputs;
@@ -296,8 +297,37 @@ export function InputsPanel({ inputs, onChange }: InputsPanelProps) {
             onToggle={() => toggle("price")}
           />
           <CollapsibleContent className="pt-2 space-y-3">
+            <FieldRow label="Metal Type" tooltip="Select metal to auto-populate typical price and cost assumptions">
+              <Select
+                value={inputs.metalType}
+                onValueChange={(v) => {
+                  const metal = v as MetalType;
+                  const preset = METAL_PRESETS[metal];
+                  update("metalType", metal);
+                  update("flatPrice", preset.price);
+                  update("priceSchedule", Array(inputs.mineLife).fill(preset.price));
+                  update("tcrc", preset.tcrc);
+                  update("opex", preset.opex);
+                  update("constantProduction", preset.production);
+                  update("productionSchedule", Array(inputs.mineLife).fill(preset.production));
+                }}
+              >
+                <SelectTrigger className="h-8 text-sm" data-testid="select-metal-type">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="gold">Gold</SelectItem>
+                  <SelectItem value="silver">Silver</SelectItem>
+                  <SelectItem value="copper">Copper</SelectItem>
+                  <SelectItem value="platinum">Platinum</SelectItem>
+                  <SelectItem value="palladium">Palladium</SelectItem>
+                  <SelectItem value="custom">Custom</SelectItem>
+                </SelectContent>
+              </Select>
+            </FieldRow>
+
             <FieldRow
-              label="Commodity Price ($/unit)"
+              label={`Price ($/unit${inputs.metalType && inputs.metalType !== "custom" && METAL_PRESETS[inputs.metalType] ? " — " + METAL_PRESETS[inputs.metalType].unit : ""})`}
               tooltip="Metal or commodity price used for revenue calculation"
             >
               <Input
